@@ -89,7 +89,7 @@ def ultima_direcao(frame, direcao):
     cv2.putText(frame, direcao, (10, 40),
                 cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 255), 2)
     
-def estado(frame, ativo):
+def mostrar_estado(frame, ativo):
     #Mostra no fundo do ecrã se os comandos estão ativos ou bloqueados.
     if ativo:
         texto, cor = "ATIVO", (0, 200, 0)
@@ -97,6 +97,57 @@ def estado(frame, ativo):
         texto, cor = "PAUSADO - sem face", (0, 0, 255)
     cv2.putText(frame, texto, (10, frame.shape[0] - 15),
                 cv2.FONT_HERSHEY_SIMPLEX, 0.8, cor, 2)
+    
+def abrir_video():
+    #Abre o ficheiro de vídeo
+    caminho2 = r"Videos\video1.mp4"
+    video = cv2.VideoCapture(caminho2)
+ 
+    if not video.isOpened():
+        raise SystemExit("Não foi possível abrir o vídeo.")
+    return video
+ 
+def criar_estado():
+    #Tudo o que o leitor precisa de "lembrar"
+    return {
+        "a_reproduzir": True,
+        "pausa_auto": False, #True se foi a falta de face que pausou
+        "frame": None,       #último frame mostrado
+    }
+ 
+def atualizar_video(video, estado):
+    #Só lê um frame novo se estiver a reproduzir. Pausar = deixar de ler.
+    if estado["a_reproduzir"] or estado["frame"] is None:
+        ok, frame = video.read()
+        if not ok:
+            video.set(cv2.CAP_PROP_POS_FRAMES, 0) #chegou ao fim: volta ao início
+            ok, frame = video.read()
+        if ok:
+            estado["frame"] = frame
+    return estado["frame"]
+ 
+def alternar_pausa(estado):
+    estado["a_reproduzir"] = not estado["a_reproduzir"]
+    estado["pausa_auto"] = False #quando és tu a decidir, a pausa automática deixa de mandar
+ 
+def atualizar_pausa_automatica(estado, ativo):
+    #Sem face pausa; quando a face volta, retoma (só se foi a face que pausou).
+    if not ativo and estado["a_reproduzir"]:
+        estado["a_reproduzir"] = False
+        estado["pausa_auto"] = True
+    elif ativo and estado["pausa_auto"]:
+        estado["a_reproduzir"] = True
+        estado["pausa_auto"] = False
+ 
+def desenhar_leitor(frame, estado):
+    #Põe uma barra de estado no fundo do vídeo.
+    frame = cv2.resize(frame, (640, 360))
+    texto = "A REPRODUZIR" if estado["a_reproduzir"] else "PAUSADO"
+ 
+    cv2.rectangle(frame, (0, 328), (640, 360), (0, 0, 0), -1)
+    cv2.putText(frame, texto, (10, 351),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2)
+    return frame
     
 def executar(direcao):
     #Teste de se a execução funcionaria
@@ -112,6 +163,8 @@ def executar(direcao):
 def main():
     cam = abrir_camara()
     detetor_faces = carregar_detetor_faces()
+    video = abrir_video()
+    estado = criar_estado()
     frame2 = None
     centro2 = None
     direcao2 = None
@@ -126,6 +179,7 @@ def main():
         faces = detetar_faces(detetor_faces, frame)
         desenhar_faces(frame, faces)
         ativo = len(faces) > 0
+        atualizar_pausa_automatica(estado, ativo)
         
         if frame2 is not None:
             retangulo = detetar_movimento(frame2, desfocado)
@@ -143,13 +197,17 @@ def main():
         frame2 = desfocado
 
         ultima_direcao(frame, direcao2)
-        estado(frame, ativo)
+        mostrar_estado(frame, ativo)
         
+        frame_video = atualizar_video(video, estado)
+        cv2.imshow("Leitor", desenhar_leitor(frame_video, estado))
         cv2.imshow("ControloPorGestos", frame)
+        
         if cv2.waitKey(1) & 0xFF == ord("q"):
             break
  
     cam.release()
+    video.release()
     cv2.destroyAllWindows()
 
 if __name__ == "__main__":
