@@ -1,6 +1,8 @@
 import cv2
 
 AREA_MINIMA = 3000 #Ignora ruído
+DIRECAO_MINIMA = 40 #Pixeis minimos para uma deslocação ter a sua direção
+
 def abrir_camara(indice=0):
     #Abre a Câmara
     cam = cv2.VideoCapture(indice)
@@ -9,7 +11,7 @@ def abrir_camara(indice=0):
         raise SystemExit("Não foi possível abrir a Câmara.")
     return cam
 
-def Espelho(frame):
+def espelho(frame):
     #Resolve o espelhar da camara
     frame = cv2.flip(frame, 1)
     desfocado = cv2.GaussianBlur(frame, (21, 21), 0)
@@ -43,22 +45,72 @@ def desenhar_movimento(frame, retangulo):
     cv2.circle(frame, centro, 5, (0, 255, 255), -1)
  
     return centro
+
+def calcular_direcao(centro, centro2):
+    #compara o centro atual com o anterior e devolve a direção
+    if centro is None or centro2 is None:
+        return None
  
+    dx = centro[0] - centro2[0]
+    dy = centro[1] - centro2[1]
+ 
+    if abs(dx) < DIRECAO_MINIMA and abs(dy) < DIRECAO_MINIMA:
+        return None
+ 
+    if abs(dx) > abs(dy):
+        return "DIREITA" if dx > 0 else "ESQUERDA"
+    return "BAIXO" if dy > 0 else "CIMA"
+
+def carregar_detetor_faces():
+    #Usa o ficheiro de faces que já vem com o OpenCV
+    caminho = r"C:\Users\joao_\.src\Projeto-Individual-85273\Models\haarcascade_frontalface_default.xml"
+    detetor = cv2.CascadeClassifier(caminho)
+ 
+    if detetor.empty():
+        raise SystemExit("Não foi possível carregar o detetor de faces.")
+    return detetor
+ 
+def detetar_faces(detetor, frame):
+    #Devolve a lista de faces encontradas (cada uma é x, y, w, h).
+    cinza = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    return detetor.detectMultiScale(
+        cinza, scaleFactor=1.2, minNeighbors=5, minSize=(80, 80)
+    )
+ 
+def desenhar_faces(frame, faces):
+    #Desenha um retângulo à volta de cada face.
+    for (x, y, w, h) in faces:
+        cv2.rectangle(frame, (x, y), (x + w, y + h), (255, 0, 0), 2)
+    
+    
 def main():
     cam = abrir_camara()
+    detetor_faces = carregar_detetor_faces()
     frame2 = None
+    centro2 = None
  
     while True:
         ok, frame = cam.read()
         if not ok:
             break
         
-        frame, desfocado = Espelho(frame)
+        frame, desfocado = espelho(frame)
+        
+        faces = detetar_faces(detetor_faces, frame)
+        desenhar_faces(frame, faces)
         
         if frame2 is not None:
             retangulo = detetar_movimento(frame2, desfocado)
             if retangulo is not None:
                 centro = desenhar_movimento(frame, retangulo)
+                
+                direcao = calcular_direcao(centro, centro2)
+                if direcao is not None:
+                    print(direcao)
+                    
+                centro2 = centro
+            else:
+                centro2 = None
         frame2 = desfocado
  
         cv2.imshow("ControloPorGestos", frame)
