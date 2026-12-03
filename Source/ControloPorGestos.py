@@ -82,13 +82,20 @@ def desenhar_faces(frame, faces):
     for (x, y, w, h) in faces:
         cv2.rectangle(frame, (x, y), (x + w, y + h), (255, 0, 0), 2)
     
+def ultima_direcao(frame, direcao):
+    #Escreve a ultima direçã detetada no ecrã
+    if direcao is None:
+        return
+    cv2.putText(frame, direcao, (10, 40),
+                cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 255), 2)
     
 def main():
     cam = abrir_camara()
     detetor_faces = carregar_detetor_faces()
     frame2 = None
     centro2 = None
- 
+    direcao2 = None
+    
     while True:
         ok, frame = cam.read()
         if not ok:
@@ -107,12 +114,15 @@ def main():
                 direcao = calcular_direcao(centro, centro2)
                 if direcao is not None:
                     print(direcao)
+                    direcao2 = direcao
                     
                 centro2 = centro
             else:
                 centro2 = None
         frame2 = desfocado
- 
+
+        ultima_direcao(frame, direcao2)
+        
         cv2.imshow("ControloPorGestos", frame)
         if cv2.waitKey(1) & 0xFF == ord("q"):
             break
