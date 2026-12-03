@@ -89,6 +89,15 @@ def ultima_direcao(frame, direcao):
     cv2.putText(frame, direcao, (10, 40),
                 cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 255), 2)
     
+def estado(frame, ativo):
+    #Mostra no fundo do ecrã se os comandos estão ativos ou bloqueados.
+    if ativo:
+        texto, cor = "ATIVO", (0, 200, 0)
+    else:
+        texto, cor = "PAUSADO - sem face", (0, 0, 255)
+    cv2.putText(frame, texto, (10, frame.shape[0] - 15),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.8, cor, 2)
+    
 def executar(direcao):
     #Teste de se a execução funcionaria
     if direcao == "DIREITA":
@@ -116,6 +125,7 @@ def main():
         
         faces = detetar_faces(detetor_faces, frame)
         desenhar_faces(frame, faces)
+        ativo = len(faces) > 0
         
         if frame2 is not None:
             retangulo = detetar_movimento(frame2, desfocado)
@@ -123,7 +133,7 @@ def main():
                 centro = desenhar_movimento(frame, retangulo)
                 
                 direcao = calcular_direcao(centro, centro2)
-                if direcao is not None:
+                if direcao is not None and ativo:
                     executar(direcao)
                     direcao2 = direcao
                     
@@ -133,6 +143,7 @@ def main():
         frame2 = desfocado
 
         ultima_direcao(frame, direcao2)
+        estado(frame, ativo)
         
         cv2.imshow("ControloPorGestos", frame)
         if cv2.waitKey(1) & 0xFF == ord("q"):
