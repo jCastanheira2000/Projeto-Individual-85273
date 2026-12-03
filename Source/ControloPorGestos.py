@@ -89,6 +89,17 @@ def ultima_direcao(frame, direcao):
     cv2.putText(frame, direcao, (10, 40),
                 cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 255), 2)
     
+def executar(direcao):
+    #Teste de se a execução funcionaria
+    if direcao == "DIREITA":
+        print("Comando: avançar 15 segundos")
+    elif direcao == "ESQUERDA":
+        print("Comando: recuar 15 segundos")
+    elif direcao == "CIMA":
+        print("Comando: aumentar volume")
+    elif direcao == "BAIXO":
+        print("Comando: baixar volume")
+    
 def main():
     cam = abrir_camara()
     detetor_faces = carregar_detetor_faces()
@@ -113,7 +124,7 @@ def main():
                 
                 direcao = calcular_direcao(centro, centro2)
                 if direcao is not None:
-                    print(direcao)
+                    executar(direcao)
                     direcao2 = direcao
                     
                 centro2 = centro
