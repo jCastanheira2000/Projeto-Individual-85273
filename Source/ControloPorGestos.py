@@ -1,4 +1,5 @@
 import cv2
+import numpy as np
 
 AREA_MINIMA = 3000 #Ignora ruído
 DIRECAO_MINIMA = 40 #Pixeis minimos para uma deslocação ter a sua direção
@@ -113,6 +114,7 @@ def criar_estado():
         "a_reproduzir": True,
         "pausa_auto": False, #True se foi a falta de face que pausou
         "frame": None,       #último frame mostrado
+        "painel_visivel": True
     }
  
 def atualizar_video(video, estado):
@@ -138,11 +140,43 @@ def atualizar_pausa_automatica(estado, ativo):
     elif ativo and estado["pausa_auto"]:
         estado["a_reproduzir"] = True
         estado["pausa_auto"] = False
+        
+def alternar_painel(estado):
+    #Mostra o painel se estiver escondido e esconde se estiver visível.
+    estado["painel_visivel"] = not estado["painel_visivel"]
+ 
+def desenhar_painel(frame, estado):
+    #Desenha o painel com o botão de play/pausa por cima do vídeo.
+    if not estado["painel_visivel"]:
+        return frame
+ 
+    #Fundo semitransparente
+    sobreposicao = frame.copy()
+    cv2.rectangle(sobreposicao, (220, 240), (420, 318), (40, 40, 40), -1)
+    frame = cv2.addWeighted(sobreposicao, 0.7, frame, 0.3, 0)
+ 
+    #Botão redondo no centro do painel
+    cx, cy = 320, 279
+    branco = (255, 255, 255)
+    cv2.circle(frame, (cx, cy), 28, branco, 2)
+ 
+    if estado["a_reproduzir"]:
+        #Ícone de pausa (duas barras): é o que o botão faz se carregares
+        cv2.rectangle(frame, (cx - 10, cy - 12), (cx - 3, cy + 12), branco, -1)
+        cv2.rectangle(frame, (cx + 3, cy - 12), (cx + 10, cy + 12), branco, -1)
+    else:
+        #Ícone de play (triângulo)
+        triangulo = np.array([[cx - 8, cy - 13], [cx - 8, cy + 13], [cx + 13, cy]])
+        cv2.fillPoly(frame, [triangulo], branco)
+ 
+    return frame
  
 def desenhar_leitor(frame, estado):
     #Põe uma barra de estado no fundo do vídeo.
     frame = cv2.resize(frame, (640, 360))
+    frame = desenhar_painel(frame, estado)
     texto = "A REPRODUZIR" if estado["a_reproduzir"] else "PAUSADO"
+    
  
     cv2.rectangle(frame, (0, 328), (640, 360), (0, 0, 0), -1)
     cv2.putText(frame, texto, (10, 351),
